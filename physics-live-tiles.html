@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Physics live tiles</title>
+<meta name="claude:search" content="A physics revision start screen built from live tiles in the style of a Windows Phone home screen. Tiles flip, slide and peek to show formulas, constants and the time. Tap a tile for its chapter, press and hold to resize or unpin it, or take a five-question quiz.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600&display=swap">
+<style>
+:root{color-scheme:dark;--a:#1080DD;--bg:#000;--fg:#fff;--dim:#a0a0a0;--g:8px;--pad:16px;--f:'Segoe WP','Segoe UI','Open Sans',sans-serif}
+:root.light{color-scheme:light;--bg:#fff;--fg:#000;--dim:#5f5f5f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--f);overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;border-radius:0;text-align:left;cursor:pointer}
+h1,h2,p{margin:0;font-weight:300}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.view{position:fixed;inset:0;overflow:hidden auto;scrollbar-width:none;padding:14px var(--pad) 32px;background:var(--bg)}
+.view::-webkit-scrollbar{display:none}
+.in{max-width:1180px;margin:auto}
+
+h1{font-size:clamp(60px,19vw,104px);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px -4px}
+#box{container-type:inline-size}
+#grid{--n:4;--u:calc((100cqw - (var(--n) - 1)*var(--g))/var(--n));display:grid;gap:var(--g);grid-template-columns:repeat(var(--n),1fr);grid-auto-rows:var(--u);grid-auto-flow:dense}
+@container (min-width:640px){#grid{--n:8}}
+@container (min-width:1000px){#grid{--n:12}}
+.cell{position:relative;transition:transform .25s cubic-bezier(.1,.9,.2,1),opacity .25s}
+.m{grid-area:span 2/span 2}.w{grid-area:span 2/span 4}
+.tile{position:absolute;inset:0;display:block;width:100%;height:100%;color:#fff;perspective:900px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.clip{position:absolute;inset:0;overflow:hidden;background:var(--a)}
+.face{position:absolute;inset:0;background:var(--a);padding:10px 12px;overflow:hidden;display:flex;flex-direction:column}
+.face b,.lab{margin-top:auto;font-weight:400;font-size:15px;line-height:1.25}
+.lab{position:absolute;left:12px;bottom:10px;z-index:1}
+.f{font-weight:300;font-size:clamp(23px,7.2cqw,32px);line-height:1.2}
+.w .f{font-size:clamp(30px,10cqw,46px)}
+.p{font-size:15px;line-height:1.35}
+.sym{display:grid;place-items:center;font-weight:300;font-size:34px;line-height:1}
+.num{font-weight:300;font-size:68px;line-height:1;letter-spacing:-.03em}
+.flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,.1,.2,1)}
+.flip>.face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip>.face+.face{transform:rotateX(180deg)}
+.strip{position:absolute;left:0;right:0;top:0;height:200%;transition:transform .9s cubic-bezier(.1,.9,.2,1)}
+.strip>.face{inset:0 0 50% 0}.strip>.face+.face{inset:50% 0 0 0}
+.mos{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.mos i{display:grid;place-items:center;background:var(--a);color:#fff;font-style:normal;font-weight:300;font-size:25px}
+.mos i.d{background:color-mix(in srgb,var(--a) 72%,#000)}.mos i.l{background:color-mix(in srgb,var(--a) 48%,#000)}
+.wave{position:absolute;left:0;top:0;width:200%;height:100%}
+@keyframes go{to{transform:translateX(-50%)}}
+.wave{animation:go 9s linear infinite}
+.away .wave{animation-play-state:paused}
+
+/* press and hold: resize and unpin */
+.edit .cell{transform:scale(.93);opacity:.55}
+.edit .cell.on{transform:scale(1.02);opacity:1;z-index:2}
+.tool{display:none;position:absolute;z-index:3;width:44px;height:44px;border-radius:50%;background:var(--fg);color:var(--bg);place-items:center}
+.on .tool{display:grid}
+.un{top:-14px;right:-10px}.re{bottom:-14px;right:-10px}
+.on.s .re{right:auto;left:-10px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+.round{width:50px;height:50px;border:2px solid;border-radius:50%;display:grid;place-items:center}
+.round:active{background:var(--fg);color:var(--bg)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:22px;color:var(--dim);font-size:14px}
+.foot .round{flex:none;color:var(--fg)}
+
+/* pages */
+#page .in{max-width:680px}
+.cap{font-weight:600;font-size:15px;text-transform:uppercase}
+h2{font-size:clamp(42px,12vw,64px);line-height:1.15;letter-spacing:-.02em;margin:0 0 20px -2px}
+h3{font-weight:300;font-size:26px;margin:26px 0 12px}
+.it{margin-bottom:24px}
+.big{font-weight:300;font-size:30px;line-height:1.25}
+.sub{color:var(--a);font-weight:600;font-size:15px}
+.note{color:var(--dim);font-size:15px}
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;margin-bottom:12px;font-size:20px}
+.row .sym{flex:none;width:58px;height:58px;background:var(--a);color:#fff;font-size:28px}
+.row small{display:block;font-size:14px;color:var(--dim)}
+.pin{margin-left:auto;flex:none;min-height:44px;padding:0 4px;color:var(--a);font-size:15px;font-weight:600}
+.opt{display:block;width:100%;min-height:56px;padding:12px 14px;margin-bottom:10px;background:var(--a);color:#fff;font-size:18px}
+.opt.no{background:#555}.opt.ok{outline:3px solid var(--fg);outline-offset:-3px}
+.opt:disabled{cursor:default}
+.cols{display:flex;flex-wrap:wrap;gap:10px}
+.cols button{width:50px;height:50px}.cols [aria-pressed=true]{border:4px solid var(--fg)}
+.line{min-height:48px;padding:0 16px;border:2px solid var(--fg);font-size:16px}
+.foot2{position:sticky;bottom:-32px;margin-top:26px;padding:8px 0 20px;background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<main id="home" class="view"><div class="in">
+  <h1 class="t">physics</h1>
+  <div id="box"><div id="grid"></div></div>
+  <div class="foot t"><span>Press and hold a tile to resize or unpin it.</span>
+    <button class="round" id="all" aria-label="All chapters and settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></div>
+</div></main>
+<section id="page" class="view" hidden><div class="in"></div></section>
+
+<script>
+/* ============ EDIT YOUR CONTENT HERE ============
+   Each formula: [formula, name, what the letters mean] */
+const CHAPTERS = {
+  motion: { sym: 'v', list: [
+    ['v = u + at', 'Velocity after time t', 'u first velocity (m/s), a acceleration (m/s²), t time (s)'],
+    ['s = ut + ½at²', 'Distance covered', 's displacement (m), for constant acceleration'],
+    ['v² = u² + 2as', 'Velocity without time', 'Use it when time is not given']] },
+  force: { sym: 'F', list: [
+    ['F = ma', 'Newton’s second law', 'F force (N), m mass (kg), a acceleration (m/s²)'],
+    ['p = mv', 'Momentum', 'p momentum (kg m/s), m mass (kg), v velocity (m/s)'],
+    ['F = Gm₁m₂/r²', 'Law of gravitation', 'G gravitational constant, r distance between centres (m)']] },
+  energy: { sym: 'E', list: [
+    ['W = Fs cos θ', 'Work done', 'W work (J), F force (N), s displacement (m), θ angle between them'],
+    ['KE = ½mv²', 'Kinetic energy', 'm mass (kg), v speed (m/s)'],
+    ['PE = mgh', 'Potential energy', 'g 9.8 m/s², h height (m)'],
+    ['P = W/t', 'Power', 'P power (W), W work (J), t time (s)']] },
+  electricity: { sym: 'V', list: [
+    ['V = IR', 'Ohm’s law', 'V potential difference (V), I current (A), R resistance (Ω)'],
+    ['P = VI', 'Electric power', 'P power (W)'],
+    ['R = ρL/A', 'Resistance of a wire', 'ρ resistivity (Ω m), L length (m), A area (m²)'],
+    ['H = I²Rt', 'Heating effect', 'H heat (J), t time (s)']] },
+  light: { sym: 'n', list: [
+    ['1/v + 1/u = 1/f', 'Mirror formula', 'v image, u object, f focal length, with signs'],
+    ['1/v − 1/u = 1/f', 'Lens formula', 'v image, u object, f focal length, with signs'],
+    ['n = c/v', 'Refractive index', 'c speed in vacuum, v speed in the medium'],
+    ['P = 1/f', 'Power of a lens', 'P power (dioptre), f focal length in metres']] },
+  waves: { sym: 'λ', list: [
+    ['v = fλ', 'Wave speed', 'v speed (m/s), f frequency (Hz), λ wavelength (m)'],
+    ['T = 1/f', 'Time period', 'T period (s), f frequency (Hz)']] },
+  heat: { sym: 'Q', list: [
+    ['Q = mcΔT', 'Heat to change temperature', 'm mass (kg), c specific heat (J/kg K), ΔT change'],
+    ['Q = mL', 'Heat to change state', 'L specific latent heat (J/kg)']] }
+};
+const CONSTANTS = [
+  ['c', '3.00 × 10⁸ m/s', 'speed of light in vacuum'], ['g', '9.8 m/s²', 'acceleration due to gravity'],
+  ['G', '6.67 × 10⁻¹¹ N m²/kg²', 'gravitational constant'], ['h', '6.63 × 10⁻³⁴ J s', 'Planck constant'],
+  ['e', '1.60 × 10⁻¹⁹ C', 'charge on a proton'], ['mₑ', '9.11 × 10⁻³¹ kg', 'mass of an electron'],
+  ['k', '1.38 × 10⁻²³ J/K', 'Boltzmann constant'], ['Nₐ', '6.02 × 10²³ per mol', 'Avogadro constant'],
+  ['ε₀', '8.85 × 10⁻¹² F/m', 'permittivity of free space']];
+/* Each question: [question, options, number of the right one counting from 0, reason] */
+const QUIZ = [
+  ['A car starts from rest and accelerates at 2 m/s² for 5 s. Its final speed is', ['2.5 m/s', '7 m/s', '10 m/s', '25 m/s'], 2, 'v = u + at = 0 + 2 × 5 = 10 m/s'],
+  ['If the speed of a body doubles, its kinetic energy becomes', ['half', 'double', 'three times', 'four times'], 3, 'KE = ½mv², so it depends on the square of speed'],
+  ['A 12 V battery is connected to a 4 Ω resistor. The current is', ['0.33 A', '3 A', '8 A', '48 A'], 1, 'I = V/R = 12/4 = 3 A'],
+  ['A lens of focal length 50 cm has a power of', ['0.02 D', '0.5 D', '2 D', '50 D'], 2, 'P = 1/f = 1/0.5 m = 2 D'],
+  ['A wave has frequency 50 Hz and wavelength 2 m. Its speed is', ['25 m/s', '52 m/s', '100 m/s', '200 m/s'], 2, 'v = fλ = 50 × 2 = 100 m/s']];
+/* Tiles on the start screen: [name, size]. s small, m medium, w wide */
+const START = [['clock', 'm'], ['constants', 'm'], ['formula', 'w'], ['quiz', 'm'], ['force', 's'], ['energy', 's'], ['heat', 's'], ['motion', 's'], ['light', 'm'], ['electricity', 'm'], ['waves', 'w']];
+/* ============ END OF CONTENT ============ */
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), home = $('home'), page = $('page'), grid = $('grid'), body = page.firstElementChild;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IN = 'cubic-bezier(.7,0,.84,0)', OUT = 'cubic-bezier(.1,.9,.2,1)';
+const el = (c, html = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = html; return e; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const KEY = 'physics-tiles-1';
+let S = { tiles: START.map(t => [...t]), accent: '#1080DD', light: false, q: 0, score: 0 };
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Array.isArray(o.tiles)) S = { ...S, ...o }; } catch (e) {}
+S.tiles = S.tiles.filter(t => START.some(x => x[0] === t[0]));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const ALL = Object.values(CHAPTERS).flatMap(c => c.list);
+
+/* ---------- The tile animations. Each returns the step that plays next ---------- */
+const faceHTML = (f, label) => '<span class="f">' + f[0] + '</span><b>' + label + '</b>';
+function flip(t, faces) {           // turns over like a card
+  const box = el('flip'), a = el('face', faces()), b = el('face', faces());
+  box.append(a, b); t.append(box); let n = 0;
+  return () => {
+    box.style.transform = 'rotateX(' + ++n * 180 + 'deg)';
+    setTimeout(() => { (n % 2 ? a : b).innerHTML = faces(); }, 800);
+  };
+}
+function peek(t, top, under) {      // slides up half way, then all the way, then back
+  const c = el('clip'), s = el('strip'); s.append(el('face', top), el('face', under()));
+  c.append(s); t.append(c); const at = [0, 25, 50, 25]; let n = 0;
+  return () => {
+    n = (n + 1) % 4; s.style.transform = 'translateY(-' + at[n] + '%)';
+    if (!n) setTimeout(() => { s.lastChild.innerHTML = under(); }, 900);
+  };
+}
+function cycle(t, next) {           // the new face pushes the old one out at the top
+  const c = el('clip'); let old = el('face', next()); c.append(old); t.append(c);
+  return () => {
+    const f = el('face', next()), last = old; c.append(f); old = f;
+    const o = { duration: 750, easing: OUT, fill: 'both' };
+    if (still) return last.remove();
+    f.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], o);
+    last.animate([{ transform: 'none' }, { transform: 'translateY(-100%)' }], o).onfinish = () => last.remove();
+  };
+}
+function mosaic(t, syms) {          // small squares turn over one by one
+  const c = el('clip'), m = el('mos'), tone = ['', 'd', 'l'];
+  const cells = syms.map((s, i) => { const e = document.createElement('i'); e.textContent = s; e.className = tone[(i * 2 + (i / 3 | 0)) % 3]; m.append(e); return e; });
+  c.append(m); t.append(c);
+  return () => {
+    const a = pick(cells), b = pick(cells.filter(x => x !== a));
+    const swap = () => { [a.textContent, b.textContent] = [b.textContent, a.textContent]; a.className = pick(tone); };
+    if (still) return swap();
+    [a, b].forEach((e, i) => e.animate([{ transform: 'perspective(300px) rotateY(0)' }, { transform: 'perspective(300px) rotateY(90deg)' }], { duration: 220, delay: i * 90, easing: 'ease-in', fill: 'forwards' })
+      .onfinish = ev => { if (i) swap(); ev.target.cancel(); e.animate([{ transform: 'perspective(300px) rotateY(-90deg)' }, { transform: 'none' }], { duration: 320, easing: OUT }); });
+  };
+}
+const walk = list => { let i = Math.floor(Math.random() * list.length); return () => list[i++ % list.length]; };
+const time = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: false });
+const MAKE = {
+  clock: t => { let d = 1; return cycle(t, () => (d = !d)
+    ? '<span class="num" style="font-size:58px">' + new Date().getDate() + '</span><b>' + new Date().toLocaleDateString('en-GB', { weekday: 'long' }) + '<br>' + new Date().toLocaleDateString('en-GB', { month: 'long' }) + '</b>'
+    : '<span class="num clock" style="font-size:48px">' + time() + '</span><b>clock</b>'); },
+  constants: t => mosaic(t, CONSTANTS.map(c => c[0])),
+  formula: t => { const n = walk(ALL); let f, back = true; return flip(t, () => {
+    back = !back; if (!back) { f = n(); return faceHTML(f, 'formula'); }
+    return '<span class="f" style="font-size:24px">' + f[1] + '</span><b>' + f[2] + '</b>'; }); },
+  quiz: t => peek(t, '<span class="num">' + (QUIZ.length - S.q) + '</span><b>' + (S.q < QUIZ.length ? 'questions left' : 'quiz finished') + '</b>',
+    () => '<span class="p">' + QUIZ[S.q % QUIZ.length][0] + '…</span><b>quiz</b>'),
+  light: t => { const n = walk(CHAPTERS.light.list); return peek(t, '<span class="num">n</span><b>light</b>', () => { const f = n(); return '<span class="f" style="font-size:22px">' + f[0] + '</span><b>' + f[1] + '</b>'; }); },
+  waves: t => {
+    const c = el('clip'); let d = 'M0 60'; for (let x = 0; x <= 800; x += 5) d += 'L' + x + ' ' + (60 - 30 * Math.sin(x / 800 * Math.PI * 16)).toFixed(1);
+    c.innerHTML = '<svg class="wave" viewBox="0 0 800 120" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><span class="lab">waves</span>';
+    t.append(c); return null; }
+};
+const symbol = n => n === 'clock' ? '◷' : n === 'constants' ? 'c' : n === 'formula' ? '=' : n === 'quiz' ? '?' : CHAPTERS[n].sym;
+function chapterTile(t, n) { const w = walk(CHAPTERS[n].list); return (n === 'electricity' || n === 'energy' ? flip : cycle)(t, () => faceHTML(w(), n)); }
+
+/* ---------- Start screen ---------- */
+let steps = [], order = [], editing = null;
+function build() {
+  steps = []; order = [];
+  grid.replaceChildren(...S.tiles.map(([n, size]) => {
+    const cell = el('cell t ' + size), t = document.createElement('button');
+    cell.dataset.n = n; t.className = 'tile'; t.setAttribute('aria-label', n); cell.append(t);
+    if (size === 's') t.append(el('clip sym', symbol(n)));
+    else { const s = MAKE[n] ? MAKE[n](t) : chapterTile(t, n); if (s) steps.push([cell, s]); }
+    const tool = (c, label, d, f) => { const b = document.createElement('button'); b.className = 'tool ' + c; b.setAttribute('aria-label', label + ' ' + n);
+      b.innerHTML = '<svg class="i" viewBox="0 0 24 24"><path d="' + d + '"/></svg>'; b.onclick = f; cell.append(b); };
+    tool('un', 'Unpin', 'M6 6l12 12M18 6L6 18', () => { S.tiles = S.tiles.filter(x => x[0] !== n); save(); edit(null); build(); });
+    tool('re', 'Resize', 'M7 17L17 7M9 7h8v8', () => { const x = S.tiles.find(y => y[0] === n); x[1] = { s: 'm', m: 'w', w: 's' }[x[1]]; save(); build(); edit(n); });
+    hold(cell, t, n); return cell;
+  }));
+}
+function edit(n) {
+  editing = n; grid.classList.toggle('edit', !!n);
+  grid.querySelectorAll('.cell').forEach(c => c.classList.toggle('on', c.dataset.n === n));
+}
+function hold(cell, t, n) {         // tap, tilt, press and hold
+  let timer, x, y, held = false;
+  const up = () => { clearTimeout(timer); t.style.transition = 'transform .2s'; t.style.transform = ''; };
+  t.onpointerdown = e => {
+    held = false; x = e.clientX; y = e.clientY;
+    if (!still && !editing) {
+      const r = t.getBoundingClientRect(), a = (x - r.left) / r.width * 2 - 1, b = (y - r.top) / r.height * 2 - 1;
+      t.style.transition = 'transform .08s'; t.style.transform = 'perspective(700px) rotateX(' + -b * 11 + 'deg) rotateY(' + a * 11 + 'deg) scale(.97)';
+    }
+    timer = setTimeout(() => { held = true; up(); edit(n); }, 550);
+  };
+  t.onpointermove = e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) up(); };
+  t.onpointerup = t.onpointercancel = t.onpointerleave = up;
+  t.oncontextmenu = e => e.preventDefault();
+  t.onclick = () => { if (held) { held = false; return; } if (editing) return edit(editing === n ? null : n); open(n, cell); };
+}
+home.addEventListener('click', e => { if (editing && !e.target.closest('.cell')) edit(null); });
+
+// One tile moves at a time, so the screen stays calm
+setInterval(() => {
+  if (still || document.hidden || cur || editing || busy || !steps.length) return;
+  if (!order.length) order = [...steps].sort(() => Math.random() - .5);
+  const [cell, step] = order.pop(), r = cell.getBoundingClientRect();
+  if (r.bottom > 0 && r.top < innerHeight) step();
+}, 1300);
+setInterval(() => grid.querySelectorAll('.clock').forEach(c => { const n = time(); if (c.textContent !== n) c.textContent = n; }), 1000);
+
+/* ---------- Turnstile ---------- */
+let cur = null, busy = false, hist = true;
+async function turn(view, from, to, last) {
+  if (still) return () => {};
+  const all = [...view.querySelectorAll('.t')].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  const list = all.includes(last) ? [...all.filter(e => e !== last), last] : all, gap = Math.min(to ? 16 : 34, 280 / list.length);
+  const key = d => ({ transform: 'perspective(1000px) rotateY(' + d + 'deg)', opacity: d ? 0 : 1 });
+  const an = list.map((e, i) => { e.style.transformOrigin = -e.getBoundingClientRect().left + 'px 50%';
+    return e.animate([key(from), key(to)], { duration: to ? 220 : 400, delay: i * gap + (to && e === last ? 90 : 0), easing: to ? IN : OUT, fill: 'both' }); });
+  await Promise.all(an.map(a => a.finished));
+  return () => { an.forEach(a => a.cancel()); list.forEach(e => { e.style.transformOrigin = ''; }); };
+}
+async function open(n, from) {
+  if (busy || cur) return; busy = true; cur = n; home.classList.add('away');
+  try { history.pushState({ n }, ''); } catch (e) { hist = false; }
+  const clear = await turn(home, 0, 50, from);
+  home.style.visibility = 'hidden'; clear(); draw(n); page.hidden = false; page.scrollTop = 0;
+  (await turn(page, -80, 0))(); busy = false;
+}
+async function close() {
+  if (!cur) return; if (busy) return setTimeout(close, 120);
+  busy = true; const clear = await turn(page, 0, -80);
+  page.hidden = true; clear(); cur = null; build(); home.style.visibility = ''; home.classList.remove('away');
+  (await turn(home, 50, 0))(); busy = false;
+}
+const back = () => { if (busy || !cur) return; if (hist) history.back(); else close(); };
+addEventListener('popstate', close);
+addEventListener('keydown', e => { if (e.key === 'Escape') editing ? edit(null) : back(); });
+
+/* ---------- Pages ---------- */
+function draw(n) {
+  const item = (big, sub, note) => '<div class="it t"><div class="big">' + big + '</div><div class="sub">' + sub + '</div><div class="note">' + note + '</div></div>';
+  const head = h => '<div class="cap t">physics</div><h2 class="t">' + h + '</h2>';
+  if (n === 'quiz') quiz(head);
+  else if (n === 'all') list(head);
+  else if (n === 'constants') body.innerHTML = head(n) + CONSTANTS.map(c => item(c[0] + ' = ' + c[1], c[2], '')).join('');
+  else if (n === 'clock') body.innerHTML = head('today') + item(time(), new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), '');
+  else body.innerHTML = head(n === 'formula' ? 'all formulas' : n) + (n === 'formula' ? ALL : CHAPTERS[n].list).map(f => item(...f)).join('');
+  const b = document.createElement('button'); b.className = 'round'; b.setAttribute('aria-label', 'Back');
+  b.innerHTML = '<svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>'; b.onclick = back; const bar = el('foot2 t'); bar.append(b); body.append(bar);
+}
+function quiz(head) {
+  if (S.q >= QUIZ.length) {
+    body.innerHTML = head('quiz') + '<div class="num t">' + S.score + ' of ' + QUIZ.length + '</div><p class="t" style="margin:8px 0 22px;font-size:20px">correct answers</p><button class="line t">start again</button>';
+    body.querySelector('.line').onclick = () => { S.q = S.score = 0; save(); draw('quiz'); }; return;
+  }
+  const [q, opts, right, why] = QUIZ[S.q];
+  body.innerHTML = head('quiz') + '<div class="sub t">question ' + (S.q + 1) + ' of ' + QUIZ.length + '</div><p class="t" style="font-size:22px;line-height:1.35;margin:6px 0 18px">' + q + '</p>'
+    + opts.map(o => '<button class="opt t">' + o + '</button>').join('') + '<div id="why" aria-live="polite"></div>';
+  const bs = [...body.querySelectorAll('.opt')];
+  bs.forEach((b, i) => { b.onclick = () => {
+    bs.forEach((x, j) => { x.disabled = true; x.classList.add(j === right ? 'ok' : 'no'); });
+    if (i === right) S.score++; S.q++; save();
+    $('why').innerHTML = '<div class="big">' + (i === right ? 'correct' : 'not quite') + '</div><p style="margin:4px 0 16px;font-weight:400">' + why + '</p><button class="line">' + (S.q < QUIZ.length ? 'next question' : 'see score') + '</button>';
+    $('why').lastChild.onclick = () => { draw('quiz'); page.scrollTop = 0; if (!still) turn(page, -80, 0).then(f => f()); };
+  }; });
+}
+function list(head) {
+  body.innerHTML = head('tiles') + START.map(([n]) => {
+    const on = S.tiles.some(t => t[0] === n);
+    return '<div class="row t"><span class="sym">' + symbol(n) + '</span><span>' + n + '</span><button class="pin" data-n="' + n + '" aria-label="' + (on ? 'Unpin ' : 'Pin ') + n + '">' + (on ? 'unpin' : 'pin to start') + '</button></div>'; }).join('')
+    + '<h3 class="t">accent</h3><div class="cols t">' + ['#1080DD', '#008A00', '#C2410C', '#C50F1F', '#D80073', '#8A2BE2', '#00807E'].map(c => '<button data-c="' + c + '" style="background:' + c + '" aria-label="Accent ' + c + '" aria-pressed="' + (c === S.accent) + '"></button>').join('')
+    + '</div><h3 class="t">theme</h3><button class="line t" id="theme">' + (S.light ? 'use dark theme' : 'use light theme') + '</button> <button class="line t" id="reset">reset tiles</button>';
+  const again = () => { save(); paint(); const y = page.scrollTop; draw('all'); page.scrollTop = y; };
+  body.querySelectorAll('.pin').forEach(b => { b.onclick = () => { const n = b.dataset.n, i = S.tiles.findIndex(t => t[0] === n);
+    if (i < 0) S.tiles.push([...START.find(t => t[0] === n)]); else S.tiles.splice(i, 1); again(); }; });
+  body.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { S.accent = b.dataset.c; again(); }; });
+  $('theme').onclick = () => { S.light = !S.light; again(); };
+  $('reset').onclick = () => { S.tiles = START.map(t => [...t]); again(); };
+}
+function paint() { document.documentElement.style.setProperty('--a', S.accent); document.documentElement.classList.toggle('light', S.light); }
+$('all').onclick = e => { edit(null); open('all', e.currentTarget.parentNode); };
+
+paint(); build();
+busy = true; turn(home, -80, 0).then(f => { f(); busy = false; });
+}
+</script></body></html>

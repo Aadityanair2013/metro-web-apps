@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flip</title>
+<meta name="claude:search" content="A tile-turning puzzle game. Tapping a tile turns it and its neighbours, and the aim is to make the whole board one colour in as few moves as possible. It has 60 levels, a daily board, random boards and hints, in a flat Windows Phone style with live tiles.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600&display=swap">
+<style>
+:root{color-scheme:dark;--a:#1080DD;--bg:#000;--fg:#fff;--dim:#a0a0a0;--tile:#333;--bar:#1f1f1f;--pad:16px;--g:8px;--f:'Segoe WP','Segoe UI','Open Sans',sans-serif}
+:root.light{color-scheme:light;--bg:#fff;--fg:#000;--dim:#5f5f5f;--tile:#d4d4d4;--bar:#ddd}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--f);overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;overflow:clip}
+#views{position:relative;flex:1;min-height:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;border-radius:0;text-align:left;cursor:pointer;touch-action:manipulation}
+h1,h2,p{margin:0;font-weight:300}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.view{position:absolute;inset:0;overflow:hidden auto;scrollbar-width:none;padding:14px var(--pad) 24px}
+.view::-webkit-scrollbar{display:none}
+.in{max-width:520px;margin:auto}
+
+/* start: live tiles */
+h1{font-size:clamp(64px,21vw,112px);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px -4px}
+#box{container-type:inline-size}
+#tiles{display:grid;gap:var(--g);grid-template-columns:repeat(4,1fr);grid-auto-rows:calc((100cqw - 3*var(--g))/4)}
+.tile{position:relative;grid-area:span 2/span 2;color:#fff;perspective:900px;user-select:none;-webkit-user-select:none}
+.tile.w{grid-column:span 4}
+.clip,.face{position:absolute;inset:0;background:var(--a);overflow:hidden}
+.face{padding:10px 12px;display:flex;flex-direction:column}
+.face b,.lab{margin-top:auto;font-weight:400;font-size:15px;line-height:1.3}
+.num{font-weight:300;font-size:clamp(46px,16cqw,76px);line-height:1;letter-spacing:-.03em}
+.mid{font-weight:300;font-size:clamp(22px,7cqw,34px);line-height:1.2}
+.turn{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,.1,.2,1)}
+.turn>.face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.turn>.face+.face{transform:rotateX(180deg)}
+.mini{display:grid;gap:3px;width:62%;aspect-ratio:1}
+.mini i{background:#fff}.mini i.o{background:color-mix(in srgb,var(--a) 50%,#000)}
+
+/* game */
+#game{overflow:hidden;padding-bottom:0}
+#game .in{height:100%;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:flex-end}
+.top div{font-weight:300;font-size:54px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.top small{display:block;font-size:14px;font-weight:400;letter-spacing:0;color:var(--dim);margin-top:6px}
+.top div+div{text-align:right}
+#rule{flex:none;display:flex;align-items:center;gap:12px;min-height:66px;font-size:15px;line-height:1.35;color:var(--dim)}
+#rule .pic{flex:none;display:grid;grid-template-columns:repeat(3,9px);gap:2px}
+#rule .pic i{height:9px;background:var(--tile)}#rule .pic i.y{background:var(--a)}
+#grid{flex:none;align-self:center;width:min(100%,100dvh - 330px);min-width:210px;aspect-ratio:1;display:grid;gap:var(--g)}
+.c{background:var(--tile);width:100%;height:100%}
+.c.y{background:var(--a)}
+.c.h{outline:4px solid var(--fg);outline-offset:-4px}
+#done{flex:1;min-height:0;padding-top:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+#done .mid{font-size:34px}
+.sq{display:flex;gap:5px;margin:8px 0 4px}.sq i{width:16px;height:16px;background:var(--tile)}.sq i.y{background:var(--a)}
+.go{flex:none;min-width:116px;min-height:56px;padding:0 18px;background:var(--a);color:#fff;font-size:20px;font-weight:300}
+.note{color:var(--dim);font-size:15px}
+
+/* levels and help */
+.cap{font-weight:600;font-size:15px;text-transform:uppercase}
+h2{font-size:clamp(42px,12vw,60px);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px -2px}
+h3{font-weight:300;font-size:24px;line-height:1.2;margin:22px 0 10px}
+.lv{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px}
+.lv button{position:relative;aspect-ratio:1;background:var(--tile);padding:6px 8px;font-size:21px;font-weight:300;line-height:1.1;display:flex;align-items:flex-start}
+.lv .y{background:var(--a);color:#fff}
+.lv button:disabled{opacity:.4;cursor:default}
+.lv .p::after{content:'';position:absolute;right:7px;bottom:7px;width:9px;height:9px;background:#fff}
+.help p{font-weight:400;margin-bottom:14px;max-width:46ch}.help .lead{font-weight:300;font-size:24px;line-height:1.3}
+
+/* app bar: circles only; "..." shows the labels and the menu */
+#bar{flex:none;position:relative;z-index:2;height:66px}
+#tray{position:absolute;top:0;left:0;right:0;min-height:66px;background:var(--bar);transition:transform .42s cubic-bezier(.1,.9,.2,1)}
+#bar.open #tray{transform:translateY(calc(66px - 100%))}
+#icons{display:flex;justify-content:center;gap:4px;padding-top:8px}
+#icons button{width:72px;display:grid;justify-items:center;gap:5px;font-size:13px;line-height:1.2;text-align:center}
+#icons.four{gap:0;padding-right:52px}#icons.four button{width:min(72px,calc((100vw - 56px)/4))}
+#icons i{width:50px;height:50px;border:2px solid;border-radius:50%;display:grid;place-items:center}
+#icons button:active i{background:var(--fg);color:var(--bar);border-color:var(--fg)}
+#icons span{opacity:0;padding-bottom:8px;transition:opacity .2s}
+#bar.open #icons span{opacity:1}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
+#more{position:absolute;right:4px;top:0;width:52px;height:66px;display:flex;align-items:center;justify-content:center;gap:4px}
+#more b{width:5px;height:5px;border-radius:50%;background:currentColor}
+#menu{padding:4px 0 14px}
+#menu button{display:block;width:100%;min-height:50px;padding:0 var(--pad);font-size:19px}
+#veil{position:absolute;inset:0;z-index:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app">
+  <div id="views">
+    <main id="home" class="view"><div class="in"><h1 class="t">flip</h1><div id="box"><div id="tiles"></div></div></div></main>
+    <section id="game" class="view" hidden><div class="in">
+      <div class="top t"><div><span id="name"></span><small id="sub"></small></div><div><span id="moves">0</span><small id="par"></small></div></div>
+      <div id="rule" class="t"><span class="pic"></span><span id="say" aria-live="polite"></span></div>
+      <div id="grid" class="t"></div>
+      <div id="done"></div>
+    </div></section>
+    <section id="page" class="view" hidden><div class="in"></div></section>
+  </div>
+  <div id="veil" hidden></div>
+  <nav id="bar" aria-label="App bar" hidden></nav>
+</div>
+
+<script>
+/* ============ EDIT LEVELS HERE ============
+   Each chapter: how many levels, board size, which tiles turn, fewest moves in the first and last level.
+   turns: 'plus' neighbours, 'corners' diagonals, 'lines' the whole row and column */
+const CHAPTERS = [
+  { name: 'neighbours', count: 10, size: 3, turns: 'plus', from: 1, to: 4 },
+  { name: 'bigger board', count: 14, size: 4, turns: 'plus', from: 2, to: 5 },
+  { name: 'corners', count: 12, size: 4, turns: 'corners', from: 2, to: 6 },
+  { name: 'five by five', count: 12, size: 5, turns: 'plus', from: 4, to: 10 },
+  { name: 'rows and columns', count: 12, size: 4, turns: 'lines', from: 2, to: 7 }];
+const SAY = { plus: 'A tile turns with the ones beside it.', corners: 'A tile turns with the ones at its corners.', lines: 'A tile turns its whole row and column.' };
+/* ============ END ============ */
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), home = $('home'), game = $('game'), page = $('page'), grid = $('grid');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IN = 'cubic-bezier(.7,0,.84,0)', OUT = 'cubic-bezier(.1,.9,.2,1)';
+const el = (c, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = c; e.innerHTML = html; return e; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const KEY = 'flip-1', ACC = ['#1080DD', '#008A00', '#C2410C', '#D80073', '#8A2BE2', '#00807E'];
+let S = { stars: {}, daily: null, sound: true, buzz: true, light: false, accent: 0 };
+try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const paint = () => { document.documentElement.style.setProperty('--a', ACC[S.accent % ACC.length]); document.documentElement.classList.toggle('light', S.light); };
+
+/* ---------- Puzzles. A board is a number with one bit per tile ---------- */
+const seeded = n => () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const bits = x => { let n = 0; while (x) { x &= x - 1; n++; } return n; };
+const masks = (n, turns) => [...Array(n * n)].map((_, i) => { let m = 0; const r = i / n | 0, c = i % n;
+  for (let j = 0; j < n * n; j++) { const a = Math.abs((j / n | 0) - r), b = Math.abs(j % n - c);
+    if (turns === 'plus' ? a + b < 2 : turns === 'corners' ? a === b && a < 2 : !a || !b) m |= 1 << j; } return m; });
+function solve(M, board) {        // fewest taps that turn every set tile off, or null
+  const k = M.length, rows = M.map((_, i) => { let r = 0; M.forEach((m, j) => { if (m >> i & 1) r |= 1 << j; }); return [r, board >> i & 1]; }), lead = [];
+  let at = 0;
+  for (let c = 0; c < k && at < k; c++) {
+    const p = rows.findIndex((r, i) => i >= at && r[0] >> c & 1); if (p < 0) continue;
+    [rows[at], rows[p]] = [rows[p], rows[at]];
+    rows.forEach((r, i) => { if (i !== at && r[0] >> c & 1) { r[0] ^= rows[at][0]; r[1] ^= rows[at][1]; } }); lead[at++] = c;
+  }
+  if (rows.slice(at).some(r => r[1])) return null;
+  let base = 0; lead.forEach((c, i) => { if (rows[i][1]) base |= 1 << c; });
+  const free = [...Array(k).keys()].filter(c => !lead.includes(c)).map(c => lead.reduce((v, l, i) => rows[i][0] >> c & 1 ? v | 1 << l : v, 1 << c));
+  let best = base;
+  for (let x = 1; x < 1 << Math.min(free.length, 14); x++) { let v = base; free.forEach((f, i) => { if (x >> i & 1) v ^= f; }); if (bits(v) < bits(best)) best = v; }
+  return best;
+}
+const all = n => n * n === 32 ? -1 : (1 << n * n) - 1;
+function answer(M, n, board) {    // either colour wins, so take the shorter way
+  const a = solve(M, board), b = solve(M, board ^ all(n)); return a === null ? b : b === null ? a : bits(a) <= bits(b) ? a : b;
+}
+function make(n, turns, par, rnd) {
+  const M = masks(n, turns); let best = null;
+  for (let t = 0; t < 150; t++) {
+    let b = 0; const idx = [...Array(n * n).keys()];
+    for (let i = 0; i < par; i++) b ^= M[idx.splice(Math.floor(rnd() * idx.length), 1)[0]];
+    if (!b || b === all(n)) continue;
+    const p = bits(answer(M, n, b)); if (!best || Math.abs(p - par) < Math.abs(best.par - par)) best = { n, turns, M, board: b, par: p };
+    if (p === par) break;
+  }
+  return best;
+}
+const TOTAL = CHAPTERS.reduce((s, c) => s + c.count, 0);
+function level(no) {
+  let i = no - 1, c = 0; while (i >= CHAPTERS[c].count) i -= CHAPTERS[c++].count;
+  const h = CHAPTERS[c], p = Math.round(h.from + (h.to - h.from) * i / Math.max(1, h.count - 1));
+  const m = make(h.size, h.turns, p, seeded(no * 7919));
+  if (no === 1) { m.board = m.M[m.M.length >> 1]; m.par = 1; } // the first level is always one tap in the middle
+  return { ...m, no, kind: 'level', title: 'level ' + no, sub: h.name };
+}
+const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const dayName = n => new Date(n / 10000 | 0, (n / 100 | 0) % 100 - 1, n % 100).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+function daily() { const d = today(), r = seeded(d); return { ...make(5, 'plus', 7 + Math.floor(r() * 3), r), day: d, kind: 'daily', title: 'daily', sub: dayName(d) }; }
+function random() { const c = pick(CHAPTERS); return { ...make(c.size, c.turns, Math.round(c.from + Math.random() * (c.to - c.from)) || 1, Math.random), kind: 'random', title: 'random', sub: c.name }; }
+const next = () => { for (let i = 1; i <= TOTAL; i++) if (!S.stars[i]) return i; return 1; };
+const solved = () => Object.keys(S.stars).length, perfect = () => Object.values(S.stars).filter(x => x === 3).length;
+const dayDone = () => S.daily && S.daily.date === today() ? S.daily : null;
+
+/* ---------- Sound and vibration ---------- */
+let ac = null, out = null;
+function wake() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination); } if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) { ac = null; } }
+['pointerdown', 'pointerup', 'click', 'keydown'].forEach(n => addEventListener(n, wake, { passive: true }));
+function note(semi, when = 0, len = .14, vol = .26, slide = 0) {
+  if (!S.sound || !ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(), hz = 261.63 * 2 ** (semi / 12);
+  o.type = 'triangle'; o.frequency.setValueAtTime(hz, t); if (slide) o.frequency.exponentialRampToValueAtTime(hz * 2 ** (slide / 12), t + len);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g).connect(out); o.start(t); o.stop(t + len + .02);
+}
+const canBuzz = 'vibrate' in navigator, buzz = p => { if (S.buzz && canBuzz) try { navigator.vibrate(p); } catch (e) {} };
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const FX = {
+  tap: k => { note(SCALE[k], 0, .12); note(SCALE[Math.min(10, k + 2)], .07, .12, .14); buzz(14); },
+  undo: () => { note(4, 0, .14, .2, -5); buzz(8); }, hint: () => note(19, 0, .22, .14),
+  win: p => { (p ? [0, 7, 12, 16, 19, 24, 28] : [0, 4, 7, 12]).forEach((x, i) => note(x, .18 + i * .08, .32)); buzz(p ? [30, 40, 30, 40, 80] : [25, 40, 40]); }
+};
+
+/* ---------- Live tiles on the start screen ---------- */
+let steps = [], order = [];
+function slide(t, nextFace) {
+  const c = el('clip'); let old = el('face', nextFace()); c.append(old); t.append(c);
+  return () => { const f = el('face', nextFace()), last = old; c.append(f); old = f; if (still) return last.remove(); const o = { duration: 700, easing: OUT, fill: 'both' };
+    f.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], o); last.animate([{ transform: 'none' }, { transform: 'translateY(-100%)' }], o).onfinish = () => last.remove(); };
+}
+function over(t, faces) {
+  const b = el('turn'), x = el('face', faces()), y = el('face', faces()); b.append(x, y); t.append(b); let n = 0;
+  return () => { b.style.transform = 'rotateX(' + ++n * 180 + 'deg)'; setTimeout(() => { (n % 2 ? x : y).innerHTML = faces(); }, 800); };
+}
+const mini = (n, b) => '<span class="mini" style="grid-template-columns:repeat(' + n + ',1fr)">' + [...Array(n * n)].map((_, i) => '<i class="' + (b >> i & 1 ? '' : 'o') + '"></i>').join('') + '</span>';
+function demo(t) {                // plays itself: one tap every time it wakes
+  const f = el('face', mini(3, 0) + '<b>random board</b>'), M = masks(3, 'plus'), q = [...f.querySelectorAll('i')]; t.append(f); let b = 0;
+  const tap = () => { const m = M[Math.floor(Math.random() * 9)]; b ^= m; q.forEach((e, i) => { if (m >> i & 1) spin(e, () => e.classList.toggle('o', !(b >> i & 1)), 0, i % 2); }); };
+  const m0 = M[4]; b = m0; q.forEach((e, i) => e.classList.toggle('o', !(b >> i & 1))); return tap;
+}
+function start() {
+  steps = []; order = [];
+  const tile = (c, label, f) => { const t = el('tile t ' + c, '', 'button'); t.setAttribute('aria-label', label); t.onclick = f; tilt(t); return t; };
+  const no = next(), play = tile('w', 'Play level ' + no, () => open(level(next()))), d = dayDone(); let n = 0;
+  const L = level(no), faces = ['<span class="num">play</span><b>level ' + no + ', ' + L.sub + '</b>', '<span class="mid">make every tile the same colour</span><b>fewest moves: ' + L.par + '</b>'];
+  steps.push(slide(play, () => faces[n++ % 2]));
+  const D = daily(), day = tile('', 'Daily board', () => open(daily())); let k = 0;
+  steps.push(over(day, () => k++ % 2 ? '<span class="num">' + (d ? d.moves : '?') + '</span><b>' + (d ? 'your moves today<br>fewest ' + D.par : 'not solved yet<br>fewest ' + D.par) + '</b>' : mini(5, D.board) + '<b>daily board</b>'));
+  const rnd = tile('', 'Random board', () => open(random())); steps.push(demo(rnd));
+  const lev = tile('', 'All levels', () => openPage('levels')); let j = 0;
+  steps.push(slide(lev, () => j++ % 2 ? '<span class="num">' + perfect() + '</span><b>perfect</b>' : '<span class="num">' + solved() + '</span><b>of ' + TOTAL + ' levels</b>'));
+  const help = tile('', 'How to play', () => openPage('help')); let h = 0;
+  steps.push(over(help, () => h++ % 2 ? '<span class="mid">tap one, turn many</span><b>how to play</b>' : '<span class="num">?</span><b>how to play</b>'));
+  $('tiles').replaceChildren(play, day, rnd, lev, help);
+}
+setInterval(() => { if (still || document.hidden || view !== home || busy) return; if (!order.length) order = [...steps].sort(() => Math.random() - .5); order.pop()(); }, 1600);
+function tilt(t) {
+  if (still) return; const up = () => { t.style.transition = 'transform .2s'; t.style.transform = ''; };
+  t.onpointerdown = e => { const r = t.getBoundingClientRect(), a = (e.clientX - r.left) / r.width * 2 - 1, b = (e.clientY - r.top) / r.height * 2 - 1;
+    t.style.transition = 'transform .08s'; t.style.transform = 'perspective(700px) rotateX(' + -b * 10 + 'deg) rotateY(' + a * 10 + 'deg) scale(.97)'; };
+  t.onpointerup = t.onpointercancel = t.onpointerleave = up;
+}
+
+/* ---------- Turnstile and navigation ---------- */
+let view = home, busy = false, hist = true, menu = false, leaving = false;
+async function turn(v, from, to) {
+  if (still) return () => {};
+  const l = [...v.querySelectorAll('.t')].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }), gap = Math.min(to ? 16 : 34, 260 / l.length);
+  const key = d => ({ transform: 'perspective(1000px) rotateY(' + d + 'deg)', opacity: d ? 0 : 1 });
+  const an = l.map((e, i) => { e.style.transformOrigin = -e.getBoundingClientRect().left + 'px 50%'; return e.animate([key(from), key(to)], { duration: to ? 210 : 380, delay: i * gap, easing: to ? IN : OUT, fill: 'both' }); });
+  await Promise.all(an.map(a => a.finished));
+  return () => { an.forEach(a => a.cancel()); l.forEach(e => { e.style.transformOrigin = ''; }); };
+}
+async function go(v, fwd, prep) {
+  busy = true; if (view === home && v !== home) push('in');
+  const clear = await turn(view, 0, fwd ? 50 : -80); view.hidden = true; clear(); prep && prep(); view = v; v.hidden = false; v.scrollTop = 0; bar();
+  (await turn(v, fwd ? -80 : 50, 0))(); busy = false;
+}
+const push = s => { try { history.pushState({ s }, ''); } catch (e) { hist = false; } };
+function goBack() { if (leaving) return; if (hist) { leaving = true; history.back(); } else step(); }
+function step() { leaving = false; if (menu) return setMenu(false); if (view === home) return; if (busy) return setTimeout(step, 120); go(home, false, start); }
+addEventListener('popstate', step);
+addEventListener('keydown', e => { if (e.key === 'Escape' && (menu || view !== home)) goBack(); });
+const open = p => { if (!busy) go(game, true, () => begin(p)); };
+function openPage(k) { if (!busy) go(page, true, () => (k === 'levels' ? levels() : help())); }
+
+/* ---------- Playing ---------- */
+let G = null, cells = [];
+function spin(e, change, delay, side) { // the colour changes while the tile is edge-on
+  if (still) return change();
+  const old = getComputedStyle(e).backgroundColor; e.getAnimations().forEach(a => a.cancel()); change();
+  const now = getComputedStyle(e).backgroundColor, r = side ? 'rotateY(' : 'rotateX(', p = 'perspective(600px) ';
+  e.animate([{ transform: p + r + '0deg)', backgroundColor: old, easing: 'ease-in' }, { transform: p + r + '90deg)', backgroundColor: old, offset: .42 }, { transform: p + r + '-90deg)', backgroundColor: now, offset: .42, easing: OUT }, { transform: p + r + '0deg)', backgroundColor: now }], { duration: 480, delay, fill: 'backwards' });
+}
+function begin(p) {
+  G = { ...p, start: p.board, taps: [], hinted: false, over: false, first: p.kind === 'daily' && !dayDone() };
+  $('name').textContent = p.title; $('sub').textContent = p.sub; $('done').replaceChildren();
+  $('rule').firstElementChild.innerHTML = [...Array(9)].map((_, i) => '<i class="' + (masks(3, p.turns)[4] >> i & 1 ? 'y' : '') + '"></i>').join('');
+  $('say').textContent = p.no === 1 ? 'Tap the middle tile. It turns, and so do the ones beside it. Make the board one colour.' : SAY[p.turns];
+  grid.style.gridTemplateColumns = 'repeat(' + p.n + ',1fr)';
+  cells = [...Array(p.n * p.n)].map((_, i) => { const c = el('c', '', 'button'); c.onclick = () => tap(i); c.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -p.n, ArrowDown: p.n }[e.key]; if (d && cells[i + d]) { e.preventDefault(); cells[i + d].focus(); } }; return c; });
+  grid.replaceChildren(...cells); draw();
+}
+function draw() {
+  cells.forEach((c, i) => { const y = G.board >> i & 1; c.classList.toggle('y', !!y); c.setAttribute('aria-label', 'Row ' + ((i / G.n | 0) + 1) + ', column ' + (i % G.n + 1) + (y ? ', coloured' : ', plain')); });
+  $('moves').textContent = G.taps.length; $('par').textContent = 'moves, fewest ' + G.par;
+}
+function flipAt(i) {
+  const m = G.M[i], was = G.board, r = i / G.n | 0, c = i % G.n; G.board ^= m;
+  cells.forEach((e, j) => { e.classList.remove('h'); if (!(m >> j & 1)) return; const a = (j / G.n | 0) - r, b = j % G.n - c;
+    spin(e, () => e.classList.toggle('y', !!(G.board >> j & 1)), (Math.abs(a) + Math.abs(b)) * 65, Math.abs(b) > Math.abs(a)); });
+}
+function tap(i) {
+  if (!G || G.over || busy || menu) return;
+  G.taps.push(i); flipAt(i); draw(); FX.tap(Math.min(10, Math.round(i / (G.n * G.n - 1) * 10)));
+  if (G.no === 1) $('say').textContent = SAY.plus;
+  if (G.board === 0 || G.board === all(G.n)) win();
+}
+function undo() { if (!G || G.over || !G.taps.length) return; flipAt(G.taps.pop()); draw(); FX.undo(); }
+function restart() { if (!G || busy) return; const p = { ...G, board: G.start }; begin(p); if (!still) cells.forEach((c, i) => spin(c, () => {}, (i % p.n + (i / p.n | 0)) * 40, 0)); FX.undo(); }
+function hint() {
+  if (!G || G.over) return; const a = answer(G.M, G.n, G.board), l = cells.map((_, i) => i).filter(i => a >> i & 1); if (!l.length) return;
+  G.hinted = true; cells.forEach((c, i) => c.classList.toggle('h', i === l[0])); FX.hint();
+  $('say').textContent = 'Tap the outlined tile. ' + l.length + (l.length > 1 ? ' moves' : ' move') + ' to go.';
+}
+function win() {
+  G.over = true; const g = G, n = g.taps.length, best = n <= g.par && !g.hinted, st = best ? 3 : n <= g.par + 2 ? 2 : 1;
+  if (g.kind === 'level') { const old = S.stars[g.no] || 0; S.stars[g.no] = Math.max(old, st); }
+  if (g.first) S.daily = { date: g.day, moves: n, par: g.par, hinted: g.hinted };
+  save(); FX.win(best);
+  // a wave runs across the board from the last tile
+  const i = g.taps[n - 1], r = i / g.n | 0, c = i % g.n;
+  setTimeout(() => { if (G !== g) return; cells.forEach((e, j) => spin(e, () => {}, Math.hypot((j / g.n | 0) - r, j % g.n - c) * 85, 0)); }, still ? 0 : 420);
+  const left = el('', '<div class="mid">' + (best ? 'perfect' : 'solved') + '</div><div class="sq" role="img" aria-label="' + st + ' of 3">' + [1, 2, 3].map(x => '<i class="' + (x <= st ? 'y' : '') + '"></i>').join('') + '</div><p class="note" id="msg">' + (g.hinted ? 'solved with a hint' : best ? 'the fewest moves possible' : n - g.par + (n - g.par === 1 ? ' move' : ' moves') + ' over the fewest') + '</p>');
+  const b = el('go', g.kind === 'level' ? (g.no < TOTAL ? 'next' : 'levels') : g.kind === 'daily' ? 'share' : 'another', 'button');
+  b.onclick = () => g.kind === 'daily' ? share(g, n) : g.kind === 'random' ? open(random()) : g.no < TOTAL ? open(level(g.no + 1)) : openPage('levels');
+  setTimeout(() => { if (G !== g) return; $('done').replaceChildren(left, b);
+    if (!still) [left, b].forEach((e, k) => e.animate([{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: k * 80, easing: OUT, fill: 'backwards' })); }, still ? 0 : 700);
+}
+async function share(g, n) {
+  const d = dayDone() || { moves: n, par: g.par }, text = 'Flip daily board, ' + dayName(g.day) + ': solved in ' + d.moves + ' moves' + (d.hinted ? ' with a hint' : '') + ', fewest possible ' + g.par + '. Can you match it?';
+  try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); $('msg').textContent = 'copied, ready to paste'; } catch (e) { $('msg').textContent = text; }
+}
+
+/* ---------- Levels and help ---------- */
+function levels() {
+  let no = 0; const open1 = next();
+  page.firstElementChild.className = 'in'; page.firstElementChild.innerHTML = '<div class="cap t">flip</div><h2 class="t">levels</h2><p class="note t">A white square marks a perfect score.</p>' + CHAPTERS.map(c => '<h3 class="t">' + c.name + '</h3><div class="lv t">' + [...Array(c.count)].map(() => { no++; const s = S.stars[no];
+    return '<button data-l="' + no + '" class="' + (s ? 'y' : '') + (s === 3 ? ' p' : '') + '"' + (!s && no > open1 ? ' disabled' : '') + ' aria-label="Level ' + no + (s === 3 ? ', perfect' : s ? ', solved' : '') + '">' + no + '</button>'; }).join('') + '</div>').join('');
+  page.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => open(level(+b.dataset.l)); });
+}
+function help() {
+  page.firstElementChild.className = 'in help'; page.firstElementChild.innerHTML = '<div class="cap t">flip</div><h2 class="t">how to play</h2><p class="lead t">Tap a tile. It turns over, and so do some of the tiles around it.</p><p class="t">Make the whole board one colour. Either colour is fine.</p><p class="t">The small picture above the board shows which tiles turn. Later levels change it.</p><p class="t">Every board can be solved. The number at the top right counts your moves, with the fewest possible below it. Match that without a hint for a perfect score.</p><p class="t">The order of your taps doesn’t matter, and tapping the same tile twice undoes it.</p><p class="t">The daily board is the same for everyone on the same date. Your first solve is the one that counts.</p>';
+}
+
+/* ---------- App bar ---------- */
+const icon = { undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 0 1 5 5v1', hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V16h7v-2.100A6 6 0 0 0 12 3z', again: 'M19 12a7 7 0 1 1-2-5M17 3v5h-5', back: 'M20 12H5M11 6l-6 6 6 6' };
+const BOUNCE = [{ transform: 'translateY(46px)', opacity: 0, easing: 'cubic-bezier(.2,.7,.3,1)' }, { transform: 'translateY(-6px)', opacity: 1, offset: .55, easing: 'ease-in-out' }, { transform: 'translateY(2px)', offset: .8, easing: 'ease-in-out' }, { transform: 'none', opacity: 1 }];
+function bar() {
+  menu = false; $('veil').hidden = true; $('bar').className = ''; $('bar').hidden = view === home; if (view === home) return;
+  const b = (n, k, f) => { const e = el('', '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icon[k] + '"/></svg></i><span>' + n + '</span>', 'button'); e.dataset.k = k; e.setAttribute('aria-label', n);
+    e.onclick = () => { if (menu) { goBack(); setTimeout(f, 150); } else f(); }; return e; };
+  const tray = el(''), ic = el(''), m = el('', '<b></b><b></b><b></b>', 'button'), box = el(''); tray.id = 'tray'; ic.id = 'icons'; m.id = 'more'; box.id = 'menu'; box.inert = true;
+  const bk = b('back', 'back', goBack); bk.onclick = () => { if (!menu) return goBack(); setMenu(false); if (hist) { leaving = true; history.go(-2); } else goBack(); };
+  ic.append(bk); if (view === game) ic.className = 'four';
+  if (view === game) ic.append(b('undo', 'undo', undo), b('hint', 'hint', hint), b('restart', 'again', restart));
+  m.setAttribute('aria-label', 'more options'); m.setAttribute('aria-expanded', false); m.onclick = () => { if (menu) goBack(); else { push('menu'); setMenu(true); } };
+  const o = (t, f) => { const x = el('', t, 'button'); x.onclick = () => { f(x); save(); paint(); goBack(); }; box.append(x); }, on = (k, n) => n + ': ' + (S[k] ? 'on' : 'off');
+  o(on('sound', 'sound'), x => { S.sound = !S.sound; x.textContent = on('sound', 'sound'); if (S.sound) FX.tap(5); });
+  if (canBuzz) o(on('buzz', 'vibration'), x => { S.buzz = !S.buzz; x.textContent = on('buzz', 'vibration'); buzz(40); });
+  o('switch theme', () => { S.light = !S.light; }); o('next accent colour', () => { S.accent = (S.accent + 1) % ACC.length; });
+  tray.append(ic, m, box); $('bar').replaceChildren(tray); if (still) return;
+  $('bar').animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 300, easing: OUT });
+  m.animate([{ transform: 'translateX(60px)' }, { transform: 'none' }], { duration: 350, delay: 120, easing: OUT, fill: 'backwards' });
+  [...ic.children].forEach((e, i) => e.firstChild.animate(BOUNCE, { duration: 520, delay: 240 + i * 80, fill: 'backwards' }));
+}
+function setMenu(on) { menu = on; $('bar').classList.toggle('open', on); $('veil').hidden = !on; $('menu').inert = !on; $('more').setAttribute('aria-expanded', on); }
+$('veil').onclick = goBack;
+
+paint(); start(); busy = true; turn(home, -80, 0).then(f => { f(); busy = false; });
+}
+</script></body></html>
